@@ -33,7 +33,7 @@ run = "./scripts/test.sh"
 
 [tasks.check]
 description = "Type-check + vet the whole game without producing a binary"
-run = "odin check source/main_release -collection:game=source -strict-style -vet"
+run = "odin check source/main_release -collection:game=source -collection:libs=libs -strict-style -vet"
 
 [tasks.fmt]
 description = "Format all Odin code in place"

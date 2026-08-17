@@ -44,6 +44,9 @@ and any decision made along the way is recorded (see `decide` skill).
 - `source/` — the game (package `game`); sub-packages import each other via the
   `game:` collection. Entry points: `source/main_hot_reload/` (dev launcher),
   `source/main_release/` (single static executable).
+- `libs/` — vendored third-party Odin packages (`libs:` collection), each with
+  a `VENDORED.md` provenance note. Adding one is ask-the-human-first.
+- `assets/` — source assets (LDtk levels now; Aseprite art and audio later).
 - `scripts/` — the raw `odin build` incantations that mise tasks wrap.
 - `docs/adr/` and `docs/gdr/` — technical and game-design decision records.
   **Read each INDEX.md before architectural or design-shaping work. Record new

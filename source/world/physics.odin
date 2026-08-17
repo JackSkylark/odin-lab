@@ -1,0 +1,109 @@
+// Fixed-tick platformer movement against a Room's collision grid.
+// Axis-separated AABB resolution: at 60 Hz ticks and our speed range, per-tick
+// displacement stays well under one cell, so no swept/tunneling handling needed.
+package world
+
+import "core:math"
+
+GRAVITY :: 900.0 // px/s²
+JUMP_SPEED :: 360.0 // px/s — clears a 4-cell (64 px) rise with margin
+JUMP_CUT_FACTOR :: 0.45 // upward velocity kept when jump is released early
+MOVE_SPEED :: 140.0 // px/s
+MAX_FALL_SPEED :: 480.0 // px/s
+
+Actor :: struct {
+	pos:       [2]f32, // top-left, px
+	size:      [2]f32, // px
+	vel:       [2]f32, // px/s
+	on_ground: bool,
+}
+
+Player_Input :: struct {
+	move_x:       f32, // -1..1
+	jump_pressed: bool, // edge: pressed this tick
+	jump_held:    bool,
+}
+
+player_step :: proc(room: Room, player: ^Actor, input: Player_Input, dt: f32) {
+	player.vel.x = input.move_x * MOVE_SPEED
+
+	if input.jump_pressed && player.on_ground {
+		player.vel.y = -JUMP_SPEED
+	}
+	// Early release cuts the jump short for height control.
+	if !input.jump_held && player.vel.y < -JUMP_SPEED * JUMP_CUT_FACTOR {
+		player.vel.y = -JUMP_SPEED * JUMP_CUT_FACTOR
+	}
+
+	player.vel.y = min(player.vel.y + GRAVITY * dt, MAX_FALL_SPEED)
+
+	actor_move(room, player, player.vel * dt)
+}
+
+// Moves by delta, resolving collisions one axis at a time. Zeroes velocity on
+// the blocked axis; sets on_ground only when landing on (or resting against)
+// a floor this step.
+actor_move :: proc(room: Room, actor: ^Actor, delta: [2]f32) {
+	cs := f32(room.cell_size)
+
+	actor.pos.x += delta.x
+	if cx, hit := first_solid_overlap(room, actor^); hit {
+		if delta.x > 0 {
+			actor.pos.x = f32(cx) * cs - actor.size.x
+		} else {
+			actor.pos.x = f32(cx + 1) * cs
+		}
+		actor.vel.x = 0
+	}
+
+	actor.on_ground = false
+	actor.pos.y += delta.y
+	if cy, hit := first_solid_overlap_y(room, actor^); hit {
+		if delta.y >= 0 {
+			actor.pos.y = f32(cy) * cs - actor.size.y
+			actor.on_ground = true
+		} else {
+			actor.pos.y = f32(cy + 1) * cs
+		}
+		actor.vel.y = 0
+	}
+}
+
+// Cell range currently overlapped by the actor's AABB. The epsilon keeps an
+// actor whose edge sits exactly on a cell boundary out of the next cell.
+OVERLAP_EPSILON :: 0.001
+
+overlap_cells :: proc(room: Room, actor: Actor) -> (min_c: [2]int, max_c: [2]int) {
+	cs := f32(room.cell_size)
+	min_c.x = int(math.floor(actor.pos.x / cs))
+	min_c.y = int(math.floor(actor.pos.y / cs))
+	max_c.x = int(math.floor((actor.pos.x + actor.size.x - OVERLAP_EPSILON) / cs))
+	max_c.y = int(math.floor((actor.pos.y + actor.size.y - OVERLAP_EPSILON) / cs))
+	return
+}
+
+// Returns the column of a solid cell the actor overlaps, if any.
+first_solid_overlap :: proc(room: Room, actor: Actor) -> (cx: int, hit: bool) {
+	min_c, max_c := overlap_cells(room, actor)
+	for y in min_c.y ..= max_c.y {
+		for x in min_c.x ..= max_c.x {
+			if room_is_solid(room, x, y) {
+				return x, true
+			}
+		}
+	}
+	return
+}
+
+// Returns the row of a solid cell the actor overlaps, if any.
+first_solid_overlap_y :: proc(room: Room, actor: Actor) -> (cy: int, hit: bool) {
+	min_c, max_c := overlap_cells(room, actor)
+	for y in min_c.y ..= max_c.y {
+		for x in min_c.x ..= max_c.x {
+			if room_is_solid(room, x, y) {
+				return y, true
+			}
+		}
+	}
+	return
+}

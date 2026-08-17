@@ -20,7 +20,7 @@ odin build source \
 	-build-mode:dll \
 	-define:RAYLIB_SHARED=true \
 	-extra-linker-flags:"-Wl,-rpath,$RAYLIB_DIR" \
-	-collection:game=source \
+	-collection:game=source -collection:libs=libs \
 	-strict-style -vet -debug \
 	-out:"$OUT_DIR/game_tmp.dylib"
 mv "$OUT_DIR/game_tmp.dylib" "$OUT_DIR/game.dylib"
@@ -33,7 +33,7 @@ fi
 
 odin build source/main_hot_reload \
 	-extra-linker-flags:"-Wl,-rpath,$RAYLIB_DIR" \
-	-collection:game=source \
+	-collection:game=source -collection:libs=libs \
 	-strict-style -vet -debug \
 	-out:"$OUT_DIR/game_hot_reload"
 echo "built $OUT_DIR/game_hot_reload and $OUT_DIR/game.dylib"

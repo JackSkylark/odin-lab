@@ -22,18 +22,30 @@ rendering reads sim state and interpolates.
 
 ## Packages
 
-- `source/` — package `game`: game loop, rendering, `Game_Memory`, hot-reload API.
+- `source/` — package `game`: game loop, input, rendering, `Game_Memory`,
+  hot-reload API.
 - `source/tick` — sim package: fixed-timestep accumulator.
+- `source/world` — sim package: `Room` (LDtk level → collision grid + spawn)
+  and platformer physics (`Actor`, `player_step`). Sole owner of ldtk imports
+  (ADR-0005).
 - `source/main_hot_reload`, `source/main_release` — entry points.
+- `libs/ldtk` — vendored odin-ldtk parser.
 
-Sub-packages are importable via the `game:` collection (defined in build
-scripts and `ols.json`).
+Collections: `game:` → `source/`, `libs:` → `libs/` (defined in build scripts,
+mise tasks, and `ols.json`).
+
+## Level flow
+
+`assets/levels/world.ldtk` → parsed at load (temp memory) → `world.Room`
+(deep-copied) in `Game_Memory`. F6 restarts and re-reads the file, so level
+edits are testable in-game without a rebuild. Contract per room: `Collision`
+IntGrid layer + `Player_Spawn` entity; `world_test.odin` loads the shipped
+file in CI to enforce it.
 
 ## Planned (not built — check decision records before starting)
 
 - Asset bake: Aseprite `.aseprite` → atlas + generated Odin (pure-Odin baker,
-  no Aseprite CLI dependency); LDtk parsed at runtime with external `.ldtkl`
-  level files.
+  no Aseprite CLI dependency).
+- Room transitions via LDtk `__neighbours` + world GridVania coordinates;
+  external `.ldtkl` level files once the LDtk editor is in regular use.
 - Dialogue compiler: typed, build-time-checked conversation graphs (GDR-0001).
-- Vendored libs will live in `libs/` as a collection when the pipelines land
-  (adding any is an ask-the-human-first action).

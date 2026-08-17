@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 mkdir -p build/release
 odin build source/main_release \
-	-collection:game=source \
+	-collection:game=source -collection:libs=libs \
 	-strict-style -vet \
 	-o:speed \
 	-out:build/release/game

@@ -1,0 +1,120 @@
+package world
+
+import "core:testing"
+
+// 10x10 room, 16px cells: solid floor at row 9, walls at columns 0 and 9.
+make_test_room :: proc(allocator := context.allocator) -> Room {
+	room := Room {
+		width     = 10,
+		height    = 10,
+		cell_size = 16,
+		solids    = make([]bool, 100, allocator),
+	}
+	for x in 0 ..< room.width {
+		room.solids[9 * room.width + x] = true
+	}
+	for y in 0 ..< room.height {
+		room.solids[y * room.width + 0] = true
+		room.solids[y * room.width + 9] = true
+	}
+	return room
+}
+
+make_test_player :: proc() -> Actor {
+	return {pos = {64, 32}, size = {12, 14}}
+}
+
+DT :: f32(1.0) / 60.0
+FLOOR_TOP :: f32(9 * 16)
+
+step_n :: proc(room: Room, player: ^Actor, input: Player_Input, n: int) {
+	for _ in 0 ..< n {
+		player_step(room, player, input, DT)
+	}
+}
+
+@(test)
+falling_actor_lands_on_floor :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player()
+
+	step_n(room, &player, {}, 120)
+
+	testing.expect(t, player.on_ground, "should be grounded after falling")
+	testing.expect_value(t, player.pos.y, FLOOR_TOP - player.size.y)
+	testing.expect_value(t, player.vel.y, 0)
+}
+
+@(test)
+wall_stops_horizontal_movement :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player()
+
+	step_n(room, &player, {move_x = -1}, 240)
+
+	testing.expect_value(t, player.pos.x, f32(16)) // flush against left wall (col 0)
+	testing.expect(t, player.on_ground, "should stay grounded while pushing a wall")
+}
+
+@(test)
+full_jump_clears_four_cells :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player()
+	step_n(room, &player, {}, 120) // settle onto floor
+
+	start_y := player.pos.y
+	apex_y := start_y
+	input := Player_Input {
+		jump_pressed = true,
+		jump_held    = true,
+	}
+	for _ in 0 ..< 120 {
+		player_step(room, &player, input, DT)
+		input.jump_pressed = false
+		apex_y = min(apex_y, player.pos.y)
+	}
+
+	jump_height := start_y - apex_y
+	testing.expect(t, jump_height >= 64, "full jump must clear a 4-cell rise")
+	testing.expect(t, player.on_ground, "should land again after the jump")
+	testing.expect_value(t, player.pos.y, start_y)
+}
+
+@(test)
+releasing_jump_cuts_height :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player()
+	step_n(room, &player, {}, 120)
+
+	start_y := player.pos.y
+	apex_y := start_y
+	player_step(room, &player, {jump_pressed = true, jump_held = true}, DT)
+	for _ in 0 ..< 120 {
+		player_step(room, &player, {}, DT) // released immediately
+		apex_y = min(apex_y, player.pos.y)
+	}
+
+	cut_height := start_y - apex_y
+	testing.expect(t, cut_height < 40, "cut jump should be much shorter than full jump")
+	testing.expect(t, cut_height > 4, "cut jump should still leave the ground")
+}
+
+@(test)
+ceiling_stops_upward_movement :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	for x in 0 ..< room.width { 	// low ceiling 3 cells above the floor
+		room.solids[6 * room.width + x] = true
+	}
+	player := make_test_player()
+	player.pos.y = FLOOR_TOP - player.size.y
+
+	step_n(room, &player, {jump_pressed = true, jump_held = true}, 30)
+
+	testing.expect(t, player.pos.y >= f32(7 * 16), "must not pass through the ceiling")
+	testing.expect(t, !room_is_solid(room, 4, int(player.pos.y) / 16), "must rest below ceiling")
+}

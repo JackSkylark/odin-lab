@@ -12,5 +12,5 @@ fi
 
 for dir in $test_dirs; do
 	echo "== odin test $dir"
-	odin test "$dir" -collection:game=source -strict-style -vet
+	odin test "$dir" -collection:game=source -collection:libs=libs -strict-style -vet
 done
