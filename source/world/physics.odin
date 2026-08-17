@@ -8,6 +8,7 @@ import "core:math"
 GRAVITY :: 900.0 // px/s²
 JUMP_SPEED :: 360.0 // px/s — clears a 4-cell (64 px) rise with margin
 JUMP_CUT_FACTOR :: 0.45 // upward velocity kept when jump is released early
+JUMP_BUFFER_TIME :: 0.1 // seconds a jump press stays queued before landing
 MOVE_SPEED :: 140.0 // px/s
 MAX_FALL_SPEED :: 480.0 // px/s
 
@@ -18,17 +19,30 @@ Actor :: struct {
 	on_ground: bool,
 }
 
+Player :: struct {
+	using actor: Actor,
+	// Seconds remaining in which a queued jump press still fires on landing.
+	jump_buffer: f32,
+}
+
 Player_Input :: struct {
 	move_x:       f32, // -1..1
 	jump_pressed: bool, // edge: pressed this tick
 	jump_held:    bool,
 }
 
-player_step :: proc(room: Room, player: ^Actor, input: Player_Input, dt: f32) {
+player_step :: proc(room: Room, player: ^Player, input: Player_Input, dt: f32) {
 	player.vel.x = input.move_x * MOVE_SPEED
 
-	if input.jump_pressed && player.on_ground {
+	// A press is queued rather than required to coincide with grounding, so
+	// jumping slightly before touchdown still fires (standard jump buffering).
+	player.jump_buffer = max(player.jump_buffer - dt, 0)
+	if input.jump_pressed {
+		player.jump_buffer = JUMP_BUFFER_TIME
+	}
+	if player.jump_buffer > 0 && player.on_ground {
 		player.vel.y = -JUMP_SPEED
+		player.jump_buffer = 0
 	}
 	// Early release cuts the jump short for height control.
 	if !input.jump_held && player.vel.y < -JUMP_SPEED * JUMP_CUT_FACTOR {
@@ -37,7 +51,7 @@ player_step :: proc(room: Room, player: ^Actor, input: Player_Input, dt: f32) {
 
 	player.vel.y = min(player.vel.y + GRAVITY * dt, MAX_FALL_SPEED)
 
-	actor_move(room, player, player.vel * dt)
+	actor_move(room, &player.actor, player.vel * dt)
 }
 
 // Moves by delta, resolving collisions one axis at a time. Zeroes velocity on

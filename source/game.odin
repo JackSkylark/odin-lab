@@ -14,10 +14,13 @@ START_ROOM :: "Room_0001"
 PLAYER_SIZE :: [2]f32{12, 14}
 
 Game_Memory :: struct {
-	ticker:     tick.Ticker,
-	room:       world.Room,
-	player:     world.Actor,
-	tick_count: u64,
+	ticker:      tick.Ticker,
+	room:        world.Room,
+	player:      world.Player,
+	// Latches a jump press until a sim tick consumes it: frames and ticks are
+	// not 1:1, and a press on a zero-tick frame would otherwise be dropped.
+	queued_jump: bool,
+	tick_count:  u64,
 }
 
 g: ^Game_Memory
@@ -43,20 +46,21 @@ game_init :: proc() {
 spawn_player :: proc() {
 	// The spawn entity is a 16x16 marker; align the player's feet to its bottom.
 	spawn_offset := [2]f32{(16 - PLAYER_SIZE.x) / 2, 16 - PLAYER_SIZE.y}
-	g.player = world.Actor {
-		pos  = g.room.player_spawn + spawn_offset,
-		size = PLAYER_SIZE,
+	g.player = world.Player {
+		actor = {pos = g.room.player_spawn + spawn_offset, size = PLAYER_SIZE},
 	}
 }
 
 @(export)
 game_update :: proc() {
 	input := read_input()
+	g.queued_jump ||= input.jump_pressed
 
 	steps := tick.ticker_advance(&g.ticker, rl.GetFrameTime())
 	for _ in 0 ..< steps {
+		input.jump_pressed = g.queued_jump
+		g.queued_jump = false // the first tick consumes the latched press
 		world.player_step(g.room, &g.player, input, tick.TICK_DT)
-		input.jump_pressed = false // edge input is consumed by the first tick
 		g.tick_count += 1
 	}
 

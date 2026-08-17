@@ -20,14 +20,14 @@ make_test_room :: proc(allocator := context.allocator) -> Room {
 	return room
 }
 
-make_test_player :: proc() -> Actor {
-	return {pos = {64, 32}, size = {12, 14}}
+make_test_player :: proc() -> Player {
+	return {actor = {pos = {64, 32}, size = {12, 14}}}
 }
 
 DT :: f32(1.0) / 60.0
 FLOOR_TOP :: f32(9 * 16)
 
-step_n :: proc(room: Room, player: ^Actor, input: Player_Input, n: int) {
+step_n :: proc(room: Room, player: ^Player, input: Player_Input, n: int) {
 	for _ in 0 ..< n {
 		player_step(room, player, input, DT)
 	}
@@ -101,6 +101,48 @@ releasing_jump_cuts_height :: proc(t: ^testing.T) {
 	cut_height := start_y - apex_y
 	testing.expect(t, cut_height < 40, "cut jump should be much shorter than full jump")
 	testing.expect(t, cut_height > 4, "cut jump should still leave the ground")
+}
+
+@(test)
+jump_pressed_while_airborne_fires_on_landing :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player()
+	player.pos.y = FLOOR_TOP - player.size.y - 8 // just above the floor
+	player.vel.y = 240 // already falling fast; lands within the buffer window
+
+	player_step(room, &player, {jump_pressed = true, jump_held = true}, DT)
+	testing.expect(t, !player.on_ground, "press should happen while still airborne")
+
+	jumped := false
+	for _ in 0 ..< 12 { 	// 0.2s: land, then the buffered press should fire
+		player_step(room, &player, {jump_held = true}, DT)
+		if player.vel.y < -100 {
+			jumped = true
+			break
+		}
+	}
+	testing.expect(t, jumped, "a press just before landing must jump on touchdown")
+}
+
+@(test)
+stale_jump_press_does_not_fire :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player()
+	player.pos.y = FLOOR_TOP - player.size.y - 100 // long fall, outlives the buffer
+
+	player_step(room, &player, {jump_pressed = true, jump_held = true}, DT)
+	jumped_after_landing := false
+	for _ in 0 ..< 90 { 	// 1.5s: fall (~0.47s), land, settle
+		player_step(room, &player, {jump_held = true}, DT)
+		if player.vel.y < 0 {
+			jumped_after_landing = true
+		}
+	}
+
+	testing.expect(t, !jumped_after_landing, "a press long before landing must not jump")
+	testing.expect(t, player.on_ground, "should end settled on the floor")
 }
 
 @(test)
