@@ -23,6 +23,37 @@ Actor :: struct {
 	on_ground: bool,
 }
 
+// Reports the connected edge when the actor's center crosses the room boundary.
+// The half-size overlap keeps destination collision under a grounded actor and
+// separates this handoff plane from the destination's reverse handoff.
+room_exit :: proc(room: Room, actor: Actor) -> (Room_Edge, bool) {
+	room_size := [2]f32{f32(room.width * room.cell_size), f32(room.height * room.cell_size)}
+	center := actor.pos + actor.size / 2
+	if center.x <= 0 && room_has_neighbor(room, .West) {
+		return .West, true
+	}
+	if center.x >= room_size.x && room_has_neighbor(room, .East) {
+		return .East, true
+	}
+	if center.y <= 0 && room_has_neighbor(room, .North) {
+		return .North, true
+	}
+	if center.y >= room_size.y && room_has_neighbor(room, .South) {
+		return .South, true
+	}
+	return {}, false
+}
+
+// Converts a room-local position through GridVania world space into another
+// room's local coordinates. It works for differently sized or offset rooms.
+room_map_position :: proc(from, to: Room, pos: [2]f32) -> [2]f32 {
+	world_offset := [2]f32 {
+		f32(from.world_pos.x - to.world_pos.x),
+		f32(from.world_pos.y - to.world_pos.y),
+	}
+	return pos + world_offset
+}
+
 // Moves an actor instantly without leaving an interpolation trail. Any
 // non-simulated position change (spawn, room transition, respawn) MUST go
 // through here, or the actor visibly streaks across one rendered frame.

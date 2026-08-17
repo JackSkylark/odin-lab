@@ -25,9 +25,10 @@ rendering reads sim state and interpolates.
 - `source/` — package `game`: game loop, input, rendering, `Game_Memory`,
   hot-reload API.
 - `source/tick` — sim package: fixed-timestep accumulator.
-- `source/world` — sim package: `Room` (LDtk level → collision grid + spawn)
-  and platformer physics (`Actor`, `player_step`). Sole owner of ldtk imports
-  (ADR-0005).
+- `source/world` — sim package: `Room` (LDtk level → collision grid, spawn,
+  GridVania origin, and resolved neighbors), platformer physics (`Actor`,
+  `player_step`), and headless room-transition detection/mapping. Sole owner of
+  ldtk imports (ADR-0005).
 - `source/main_hot_reload`, `source/main_release` — entry points.
 - `libs/ldtk` — vendored odin-ldtk parser.
 
@@ -36,16 +37,18 @@ mise tasks, and `ols.json`).
 
 ## Level flow
 
-`assets/levels/world.ldtk` → parsed at load (temp memory) → `world.Room`
-(deep-copied) in `Game_Memory`. F6 restarts and re-reads the file, so level
-edits are testable in-game without a rebuild. Contract per room: `Collision`
-IntGrid layer + `Player_Spawn` entity; `world_test.odin` loads the shipped
-file in CI to enforce it.
+`assets/levels/world.ldtk` → parsed at load (temp memory) → one deep-copied
+`world.Room` in `Game_Memory`. The room includes cardinal LDtk neighbors
+resolved from level IIDs to identifiers. Crossing an open connected edge loads
+the neighbor, maps the player through GridVania world coordinates, and replaces
+the current room; the camera snaps per GDR-0002. F6 restarts and re-reads the
+file, so level edits are testable in-game without a rebuild. Contract per room:
+`Collision` IntGrid layer + `Player_Spawn` entity; `world_test.odin` loads the
+shipped file in CI to enforce it.
 
 ## Planned (not built — check decision records before starting)
 
 - Asset bake: Aseprite `.aseprite` → atlas + generated Odin (pure-Odin baker,
   no Aseprite CLI dependency).
-- Room transitions via LDtk `__neighbours` + world GridVania coordinates;
-  external `.ldtkl` level files once the LDtk editor is in regular use.
+- External `.ldtkl` level files once the LDtk editor is in regular use.
 - Dialogue compiler: typed, build-time-checked conversation graphs (GDR-0001).

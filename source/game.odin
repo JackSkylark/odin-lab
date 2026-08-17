@@ -66,11 +66,25 @@ game_update :: proc() {
 		input.jump_pressed = g.queued_jump
 		g.queued_jump = false // the first tick consumes the latched press
 		world.player_step(g.room, &g.player, input, tick.TICK_DT)
+		if edge, exited := world.room_exit(g.room, g.player.actor); exited {
+			transition_room(edge)
+		}
 		g.tick_count += 1
 	}
 
 	draw()
 	free_all(context.temp_allocator)
+}
+
+transition_room :: proc(edge: world.Room_Edge) {
+	neighbor := g.room.neighbors[edge]
+	next_room, room_ok := world.room_load_from_file(LEVEL_PATH, neighbor.room_identifier)
+	assert(room_ok, "failed to load connected room")
+
+	mapped_pos := world.room_map_position(g.room, next_room, g.player.pos)
+	world.room_destroy(&g.room)
+	g.room = next_room
+	world.actor_teleport(&g.player.actor, mapped_pos)
 }
 
 read_input :: proc() -> world.Player_Input {
