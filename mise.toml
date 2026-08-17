@@ -1,0 +1,40 @@
+# Toolchain pins + canonical task entry points.
+# IMPORTANT: odin and ols share a parser — always update both to the same
+# dev-YYYY-MM tag in one change. OLS tags lag Odin's by a month or two;
+# pin to the newest tag that exists for BOTH. See docs/gotchas/toolchain.md.
+
+[tools]
+odin = "dev-2026-06"
+# The release zip ships platform-suffixed binaries; rename so ols/odinfmt land on PATH.
+"github:DanielGavin/ols" = { version = "dev-2026-06", rename_exe = { "ols-*" = "ols", "odinfmt-*" = "odinfmt" } }
+
+[tasks.dev]
+description = "Run the game with hot reload (pair with `mise watch build-hot` in another terminal)"
+depends = ["build-hot"]
+run = "./build/hot_reload/game_hot_reload"
+
+[tasks.build-hot]
+description = "Build game.dylib for hot reload (and the launcher if it isn't running)"
+run = "./scripts/build_hot_reload.sh"
+
+[tasks.build]
+description = "Debug build: single static executable with debug symbols"
+run = "./scripts/build_debug.sh"
+sources = ["source/**/*.odin", "scripts/build_debug.sh"]
+outputs = ["build/debug/game"]
+
+[tasks.release]
+description = "Optimized release build"
+run = "./scripts/build_release.sh"
+
+[tasks.test]
+description = "Run all tests (headless — no window/renderer needed)"
+run = "./scripts/test.sh"
+
+[tasks.check]
+description = "Type-check + vet the whole game without producing a binary"
+run = "odin check source/main_release -collection:game=source -strict-style -vet"
+
+[tasks.fmt]
+description = "Format all Odin code in place"
+run = "odinfmt -w source"

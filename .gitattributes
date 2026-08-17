@@ -1,0 +1,8 @@
+# Binary art/audio sources go through git LFS.
+# LDtk files (.ldtk/.ldtkl) are JSON and stay in plain git so they diff/merge.
+assets/**/*.aseprite filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ase      filter=lfs diff=lfs merge=lfs -text
+assets/**/*.png      filter=lfs diff=lfs merge=lfs -text
+assets/**/*.wav      filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ogg      filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ttf      filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,12 @@
+# Build artifacts — everything under build/ is reproducible
+build/
+
+# Generated code from asset bake steps
+source/generated/
+
+# LDtk editor droppings
+assets/levels/backups/
+*.ldtk.bak
+
+# macOS
+.DS_Store
