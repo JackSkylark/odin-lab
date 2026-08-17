@@ -14,9 +14,21 @@ MAX_FALL_SPEED :: 480.0 // px/s
 
 Actor :: struct {
 	pos:       [2]f32, // top-left, px
+	// Position at the start of the current tick; rendering interpolates
+	// prev_pos → pos by the accumulator alpha (ADR-0006). Owned by the sim
+	// step so callers can't forget to maintain it.
+	prev_pos:  [2]f32,
 	size:      [2]f32, // px
 	vel:       [2]f32, // px/s
 	on_ground: bool,
+}
+
+// Moves an actor instantly without leaving an interpolation trail. Any
+// non-simulated position change (spawn, room transition, respawn) MUST go
+// through here, or the actor visibly streaks across one rendered frame.
+actor_teleport :: proc(actor: ^Actor, pos: [2]f32) {
+	actor.pos = pos
+	actor.prev_pos = pos
 }
 
 Player :: struct {
@@ -32,6 +44,8 @@ Player_Input :: struct {
 }
 
 player_step :: proc(room: Room, player: ^Player, input: Player_Input, dt: f32) {
+	player.prev_pos = player.pos
+
 	player.vel.x = input.move_x * MOVE_SPEED
 
 	// A press is queued rather than required to coincide with grounding, so

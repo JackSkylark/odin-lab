@@ -4,6 +4,7 @@
 // exported game_* procs are the contract with the launcher (ADR-0002).
 package game
 
+import "core:math"
 import "tick"
 import rl "vendor:raylib"
 import "world"
@@ -29,6 +30,9 @@ g: ^Game_Memory
 game_init_window :: proc() {
 	rl.SetConfigFlags({.WINDOW_RESIZABLE, .VSYNC_HINT})
 	rl.InitWindow(1280, 720, WINDOW_TITLE)
+	// Backstop, not the pacing mechanism: VSYNC_HINT is advisory, and without
+	// a cap the loop busy-spins wherever the driver ignores it. raylib waits
+	// for the later of vsync and this cap, so it costs nothing when vsync works.
 	rl.SetTargetFPS(500)
 	rl.SetExitKey(.KEY_NULL)
 }
@@ -47,8 +51,9 @@ spawn_player :: proc() {
 	// The spawn entity is a 16x16 marker; align the player's feet to its bottom.
 	spawn_offset := [2]f32{(16 - PLAYER_SIZE.x) / 2, 16 - PLAYER_SIZE.y}
 	g.player = world.Player {
-		actor = {pos = g.room.player_spawn + spawn_offset, size = PLAYER_SIZE},
+		actor = {size = PLAYER_SIZE},
 	}
+	world.actor_teleport(&g.player.actor, g.room.player_spawn + spawn_offset)
 }
 
 @(export)
@@ -107,7 +112,8 @@ draw :: proc() {
 			}
 		}
 	}
-	rl.DrawRectangleV(g.player.pos, g.player.size, rl.RAYWHITE)
+	player_pos := math.lerp(g.player.prev_pos, g.player.pos, tick.ticker_alpha(g.ticker))
+	rl.DrawRectangleV(player_pos, g.player.size, rl.RAYWHITE)
 
 	rl.EndMode2D()
 

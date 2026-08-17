@@ -146,6 +146,33 @@ stale_jump_press_does_not_fire :: proc(t: ^testing.T) {
 }
 
 @(test)
+step_snapshots_previous_position_for_interpolation :: proc(t: ^testing.T) {
+	room := make_test_room()
+	defer room_destroy(&room)
+	player := make_test_player() // airborne at {64, 32}
+	start := player.pos
+
+	player_step(room, &player, {}, DT)
+
+	testing.expect_value(t, player.prev_pos, start)
+	testing.expect(t, player.pos.y > start.y, "gravity should have moved the player this tick")
+}
+
+@(test)
+teleport_leaves_no_interpolation_trail :: proc(t: ^testing.T) {
+	actor := Actor {
+		pos      = {64, 32},
+		prev_pos = {60, 30},
+		size     = {12, 14},
+	}
+
+	actor_teleport(&actor, {200, 100})
+
+	testing.expect_value(t, actor.pos, [2]f32{200, 100})
+	testing.expect_value(t, actor.prev_pos, [2]f32{200, 100})
+}
+
+@(test)
 ceiling_stops_upward_movement :: proc(t: ^testing.T) {
 	room := make_test_room()
 	defer room_destroy(&room)
